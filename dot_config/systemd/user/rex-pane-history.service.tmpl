@@ -5,6 +5,8 @@ Description=Rex last-pane focus history
 ExecStart="{{ lookPath "rex" }}" --autostart=false do "{{ .chezmoi.homeDir }}/.config/rex/pane-history.lua" --all --fail-fast
 Restart=always
 RestartSec=10
+# rex do exits 130 when stopped.
+SuccessExitStatus=130
 
 [Install]
 WantedBy=default.target

@@ -1,7 +1,8 @@
--- Run by the watcher service: track focus changes from keyboard, mouse, and
--- Rex actions. Windows normally sets USERPROFILE rather than HOME.
-local home = os.getenv("HOME") or os.getenv("USERPROFILE")
-local directory = home .. "/.local/state/rex-pane-history/"
+-- Run by the watcher service on the Rex server's machine: track focus changes
+-- from keyboard, mouse, and Rex actions. The last_pane action in init.lua runs
+-- in whichever client pressed the key, possibly on another machine, so it asks
+-- this script for history through the server instead of sharing files.
+assert(rex.call("client.set_label", { label = "rex-pane-history" }))
 local history = {}
 local function observe(session_id)
   local view = rex.session.view{ session_id = session_id }
@@ -17,28 +18,30 @@ local function observe(session_id)
     if id and current then
       local old = history[id]
       if not old or old.current ~= current then
-        local previous = old and old.current or ""
-        history[id] = { current = current, previous = previous }
-        local path = directory .. id
-        local file = assert(io.open(path .. ".tmp", "w"))
-        file:write(current, "\n", previous, "\n")
-        file:close()
-        -- Windows can't rename over an existing file; overwrite it in place.
-        if not os.rename(path .. ".tmp", path) then
-          os.remove(path .. ".tmp")
-          file = assert(io.open(path, "w"))
-          file:write(current, "\n", previous, "\n")
-          file:close()
-        end
+        history[id] = { current = current, previous = old and old.current }
       end
     end
   end
 end
 
-rex.on("session_view_changed", function(ctx) observe(ctx.session_id) end)
-rex.on("window_closed", function(_, ev)
-  history[ev.window_id] = nil
-  os.remove(directory .. ev.window_id)
+-- last_pane reads a window's history with get, then records its own switch
+-- with set so repeat presses don't wait for the focus event to arrive here.
+rex.on("client_perform_requested", function(_, ev)
+  local args = ev.args or {}
+  local reply = { call_id = ev.call_id }
+  if ev.action == "pane_history.get" then
+    reply.result = history[args.window_id] or {}
+  elseif ev.action == "pane_history.set" then
+    history[args.window_id] = { current = args.current, previous = args.previous }
+    -- A reply needs a result or an error, or the requester waits it out.
+    reply.result = history[args.window_id]
+  else
+    reply.error = { code = "not_found", message = "unknown action " .. tostring(ev.action) }
+  end
+  -- Not asserted: a requester that gave up shouldn't stop the watcher.
+  rex.call("client.reply", reply)
 end)
+rex.on("session_view_changed", function(ctx) observe(ctx.session_id) end)
+rex.on("window_closed", function(_, ev) history[ev.window_id] = nil end)
 local result = assert(rex.call("session.list"))
 for _, session in ipairs(result.sessions or {}) do observe(session.session_id) end

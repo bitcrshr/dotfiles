@@ -1,8 +1,6 @@
 -- Tmux-style bindings. Press Ctrl+Space, release, then the command key.
 -- Rex tabs correspond to tmux windows. Native Cmd shortcuts remain available.
 local prefix = "ctrl+space>"
--- Windows normally sets USERPROFILE rather than HOME.
-local home = os.getenv("HOME") or os.getenv("USERPROFILE")
 local function bind(key, action, args)
   rex.bind(prefix .. key, action, args)
 end
@@ -17,6 +15,9 @@ for number = 0, 9 do
 end
 bind("s", "session.switch")
 rex.bind("ctrl+k", "com.superlogical.terminal.clear")
+
+-- Actions run in the client that invoked them, which may be on another machine
+-- than the server. Don't rely on that machine's environment or local files.
 
 -- Persistent scratch shell per tab, rediscovered after a config reload.
 rex.action{
@@ -50,7 +51,7 @@ rex.action{
           layout = { block = {
             flavor = "com.superlogical.terminal.shell",
             label = "rex-scratch",
-            options = { cwd = cwd or home },
+            options = { cwd = cwd },
           } },
         })
       end
@@ -80,7 +81,16 @@ rex.action{
 }
 bind("x", "close_pane")
 bind("o", "pane.focus_next")
--- Last focused pane within this tab; history includes mouse navigation.
+-- Last focused pane within this tab; history includes mouse navigation. The
+-- pane-history.lua watcher keeps it on the server's machine and answers through
+-- client.perform. Without the watcher, another visible pane is chosen.
+local function pane_history(watcher, action, args)
+  if not watcher then return nil end
+  local reply = rex.call("client.perform", {
+    client_id = watcher, action = action, args = args, timeout_ms = 2000,
+  })
+  return reply and reply.result
+end
 rex.action{
   name = "last_pane",
   title = "Focus Last Pane",
@@ -101,13 +111,13 @@ rex.action{
       if (ctx.block_id and visible[ctx.block_id])
         or (not ctx.block_id and window.window_id == view.active_window_id) then
         local focused = ctx.block_id or window.focused_block_id
-        local path = home .. "/.local/state/rex-pane-history/" .. window.window_id
-        local file = io.open(path, "r")
-        local current, previous
-        if file then
-          current, previous = file:read("*l"), file:read("*l")
-          file:close()
-        end
+        local found = rex.call("target.resolve", {
+          queries = { "rex-pane-history" }, kinds = { "client" },
+        })
+        local match = found and found.results and found.results[1]
+        local watcher = match and match.status == "resolved" and match.target.client_id or nil
+        local entry = pane_history(watcher, "pane_history.get", { window_id = window.window_id }) or {}
+        local current, previous = entry.current, entry.previous
         -- The watcher may not yet have observed the most recent focus change.
         local target = current ~= focused and current or previous
         if not visible[target] or target == focused then
@@ -118,17 +128,10 @@ rex.action{
         end
         if not target then return end
         local result = assert(rex.session.focus_block{ block_id = target })
-        -- Keep rapid repeat presses independent of the watcher round trip.
-        local output = assert(io.open(path .. ".toggle", "w"))
-        output:write(target, "\n", focused, "\n")
-        output:close()
-        -- Windows can't rename over an existing file; overwrite it in place.
-        if not os.rename(path .. ".toggle", path) then
-          os.remove(path .. ".toggle")
-          output = assert(io.open(path, "w"))
-          output:write(target, "\n", focused, "\n")
-          output:close()
-        end
+        -- Keep rapid repeat presses independent of the watcher's focus events.
+        pane_history(watcher, "pane_history.set", {
+          window_id = window.window_id, current = target, previous = focused,
+        })
         return result
       end
     end

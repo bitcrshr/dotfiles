@@ -18,8 +18,7 @@ requested change calls for altering them.
   a remote Linux server. The current setup assumes `XDG_CONFIG_HOME` is unset.
 - On Windows Helix and Rex read `%AppData%`. `AppData/Roaming/*/*.tmpl` only
   `include` the matching `dot_config` sources; edit those, not the templates,
-  and don't `chezmoi add` the AppData copies. Lua must not assume `HOME` is set
-  or that `os.rename` replaces an existing file.
+  and don't `chezmoi add` the AppData copies.
 - Watcher templates resolve `rex` from PATH at apply time. Reapply after its path
   changes. macOS uses launchd; Linux uses a systemd user service.
 
@@ -29,10 +28,19 @@ requested change calls for altering them.
   `rex api describe METHOD` before assuming an action or argument exists. Rex is
   in beta, and config validation alone does not verify runtime behavior.
 - Rex tab indices start at 1; our leader `0`–`9` bindings deliberately add 1.
+- `init.lua` actions run inside the client that invoked them, which may be a
+  Windows or Mac app connected to a Linux server. Don't use environment
+  variables or local files in actions: the Windows app returns nil for `HOME`
+  and `USERPROFILE`, and its files aren't the server's.
 - Last-pane switching depends on `pane-history.lua` plus its watcher service.
-  Preserve the invoking-pane context, missing/stale-history fallback, and
-  immediate history update: relying only on asynchronous watcher events caused
-  a bug where switching needed a mouse click first.
+  The watcher labels itself `rex-pane-history`, keeps history in memory, and
+  answers `pane_history.get`/`.set` via `client_perform_requested` and
+  `client.reply`; `last_pane` finds it with `target.resolve` and calls it with
+  `client.perform`. A `rex do` script's own `rex.action`s aren't offered to
+  other clients. Preserve the invoking-pane context, missing/stale-history
+  fallback, and immediate history update (`set` after focusing): relying only
+  on asynchronous watcher events caused a bug where switching needed a mouse
+  click first.
 - In `rex do --all`, the script body runs before the connection is attached, so
   `session.view` fails there (409 "not attached"). The watcher's startup scan
   attaches to each session; handlers that run later don't need to.

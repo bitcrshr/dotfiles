@@ -28,8 +28,9 @@ It assumes the default `~/.config` location (`XDG_CONFIG_HOME` unset).
 On Windows, Helix and Rex read `%AppData%\helix` and `%AppData%\rex`, so chezmoi
 installs the same files there instead of `~/.config` (Rex's `REX_CONFIG`
 override is not handled). The recipes run in PowerShell. There is no watcher
-service on Windows yet: `just watcher` only prints a note, and `;` relies on its
-own toggle history and the visible-pane fallback, so mouse focus isn't tracked.
+service for a Rex server on Windows yet: `just watcher` only prints a note, and
+`;` falls back to another visible pane. A Windows app connected to a Linux or
+macOS server uses that server's watcher.
 
 ## Daily use
 
@@ -96,7 +97,8 @@ In repeat resize mode, keep using Alt+arrows; **Escape or Enter** exits. Rex has
 no idle timeout for this mode. On macOS, configure Option to send Alt in Rex if
 needed. Native vi copy mode isn't implemented here.
 
-The last-pane watcher tracks mouse and keyboard focus. It runs locally against
-the server and writes pane IDs to `~/.local/state/rex-pane-history/`; generated
-history and logs are not tracked in Git. With no valid history, `;` selects
-another visible pane. History is best effort across watcher/server restarts.
+The last-pane watcher tracks mouse and keyboard focus. It runs on the server's
+machine, keeps history in memory, and answers `;` from any connected client
+through the server. With no watcher or no valid history, `;` selects another
+visible pane. History restarts empty with the watcher. On macOS its error log
+goes to `~/.local/state/rex-pane-history/`, which is not tracked in Git.
