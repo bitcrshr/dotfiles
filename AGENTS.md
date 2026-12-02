@@ -16,6 +16,10 @@ requested change calls for altering them.
   symlink out of Git. This repo is public.
 - Rex reads config on the server machine. Applying on the Mac does not configure
   a remote Linux server. The current setup assumes `XDG_CONFIG_HOME` is unset.
+- On Windows Helix and Rex read `%AppData%`. `AppData/Roaming/*/*.tmpl` only
+  `include` the matching `dot_config` sources; edit those, not the templates,
+  and don't `chezmoi add` the AppData copies. Lua must not assume `HOME` is set
+  or that `os.rename` replaces an existing file.
 - Watcher templates resolve `rex` from PATH at apply time. Reapply after its path
   changes. macOS uses launchd; Linux uses a systemd user service.
 
@@ -44,4 +48,4 @@ For behavior changes, test in a temporary Rex session and remove it afterward;
 don't close or modify the user's working sessions. Last-pane checks should cover
 first use without history, repeated toggles, and stale history. Report which
 platforms were actually exercised; Linux service setup has not yet been tested
-on Linux.
+on Linux, and nothing has been tested on Windows. Windows has no watcher.

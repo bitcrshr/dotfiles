@@ -1,6 +1,8 @@
 -- Tmux-style bindings. Press Ctrl+Space, release, then the command key.
 -- Rex tabs correspond to tmux windows. Native Cmd shortcuts remain available.
 local prefix = "ctrl+space>"
+-- Windows normally sets USERPROFILE rather than HOME.
+local home = os.getenv("HOME") or os.getenv("USERPROFILE")
 local function bind(key, action, args)
   rex.bind(prefix .. key, action, args)
 end
@@ -48,7 +50,7 @@ rex.action{
           layout = { block = {
             flavor = "com.superlogical.terminal.shell",
             label = "rex-scratch",
-            options = { cwd = cwd or os.getenv("HOME") },
+            options = { cwd = cwd or home },
           } },
         })
       end
@@ -99,7 +101,7 @@ rex.action{
       if (ctx.block_id and visible[ctx.block_id])
         or (not ctx.block_id and window.window_id == view.active_window_id) then
         local focused = ctx.block_id or window.focused_block_id
-        local path = os.getenv("HOME") .. "/.local/state/rex-pane-history/" .. window.window_id
+        local path = home .. "/.local/state/rex-pane-history/" .. window.window_id
         local file = io.open(path, "r")
         local current, previous
         if file then
@@ -120,7 +122,13 @@ rex.action{
         local output = assert(io.open(path .. ".toggle", "w"))
         output:write(target, "\n", focused, "\n")
         output:close()
-        assert(os.rename(path .. ".toggle", path))
+        -- Windows can't rename over an existing file; overwrite it in place.
+        if not os.rename(path .. ".toggle", path) then
+          os.remove(path .. ".toggle")
+          output = assert(io.open(path, "w"))
+          output:write(target, "\n", focused, "\n")
+          output:close()
+        end
         return result
       end
     end

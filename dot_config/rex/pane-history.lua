@@ -1,5 +1,7 @@
--- Run by launchd: track focus changes from keyboard, mouse, and Rex actions.
-local directory = os.getenv("HOME") .. "/.local/state/rex-pane-history/"
+-- Run by the watcher service: track focus changes from keyboard, mouse, and
+-- Rex actions. Windows normally sets USERPROFILE rather than HOME.
+local home = os.getenv("HOME") or os.getenv("USERPROFILE")
+local directory = home .. "/.local/state/rex-pane-history/"
 local history = {}
 local function observe(session_id)
   local view = rex.session.view{ session_id = session_id }
@@ -15,7 +17,13 @@ local function observe(session_id)
         local file = assert(io.open(path .. ".tmp", "w"))
         file:write(current, "\n", previous, "\n")
         file:close()
-        assert(os.rename(path .. ".tmp", path))
+        -- Windows can't rename over an existing file; overwrite it in place.
+        if not os.rename(path .. ".tmp", path) then
+          os.remove(path .. ".tmp")
+          file = assert(io.open(path, "w"))
+          file:write(current, "\n", previous, "\n")
+          file:close()
+        end
       end
     end
   end

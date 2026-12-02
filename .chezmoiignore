@@ -7,3 +7,9 @@ Library
 {{ if ne .chezmoi.os "linux" }}
 .config/systemd
 {{ end }}
+{{/* Helix and Rex read %AppData% on Windows and ~/.config elsewhere. */}}
+{{ if eq .chezmoi.os "windows" }}
+.config
+{{ else }}
+AppData
+{{ end }}

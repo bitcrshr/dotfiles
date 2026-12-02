@@ -1,6 +1,6 @@
 # dotfiles
 
-Small chezmoi setup for Helix and Rex on macOS and Linux.
+Small chezmoi setup for Helix and Rex on macOS, Linux, and Windows.
 
 ## Install
 
@@ -25,11 +25,18 @@ This repo manages only Helix/Rex config and the Rex history watcher. It doesn't
 install applications, language servers, themes outside Helix, or Rex app settings.
 It assumes the default `~/.config` location (`XDG_CONFIG_HOME` unset).
 
+On Windows, Helix and Rex read `%AppData%\helix` and `%AppData%\rex`, so chezmoi
+installs the same files there instead of `~/.config` (Rex's `REX_CONFIG`
+override is not handled). The recipes run in PowerShell. There is no watcher
+service on Windows yet: `just watcher` only prints a note, and `;` relies on its
+own toggle history and the visible-pane fallback, so mouse focus isn't tracked.
+
 ## Daily use
 
 ```sh
 chezmoi edit ~/.config/rex/init.lua
-# Or edit dot_config/rex/init.lua directly in this repository.
+# Or edit dot_config/rex/init.lua directly in this repository (do this on
+# Windows, where the AppData templates only include these files).
 just diff
 just apply
 # After changing the watcher script or its service template:
