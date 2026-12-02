@@ -5,6 +5,12 @@ local directory = home .. "/.local/state/rex-pane-history/"
 local history = {}
 local function observe(session_id)
   local view = rex.session.view{ session_id = session_id }
+  if not view then
+    -- --all attaches only once the script body has run, so the startup scan
+    -- below has to attach to each session itself to read its view.
+    local attached = rex.session.attach{ session_id = session_id }
+    view = attached and attached.view
+  end
   if not view then return end
   for _, window in ipairs(view.windows or {}) do
     local id, current = window.window_id, window.focused_block_id

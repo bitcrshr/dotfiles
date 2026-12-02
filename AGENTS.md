@@ -33,6 +33,9 @@ requested change calls for altering them.
   Preserve the invoking-pane context, missing/stale-history fallback, and
   immediate history update: relying only on asynchronous watcher events caused
   a bug where switching needed a mouse click first.
+- In `rex do --all`, the script body runs before the connection is attached, so
+  `session.view` fails there (409 "not attached"). The watcher's startup scan
+  attaches to each session; handlers that run later don't need to.
 - Repeat resizing uses a mode with Escape/Enter to exit. There is no configured
   idle timeout. The floating shell is persistent per tab and uses Rex's default
   shell; don't hardcode a Mac-only shell path.
@@ -47,5 +50,6 @@ chezmoi's managed-file list without restarting Rex.
 For behavior changes, test in a temporary Rex session and remove it afterward;
 don't close or modify the user's working sessions. Last-pane checks should cover
 first use without history, repeated toggles, and stale history. Report which
-platforms were actually exercised; Linux service setup has not yet been tested
-on Linux, and nothing has been tested on Windows. Windows has no watcher.
+platforms were actually exercised. The systemd service and last-pane checks
+have been exercised on Linux; macOS was the original setup. Nothing has been
+tested on Windows, and Windows has no watcher.
